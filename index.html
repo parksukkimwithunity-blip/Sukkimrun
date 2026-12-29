@@ -135,6 +135,7 @@
   .srow{display:flex;justify-content:space-between;gap:16px;background:#1d1630;padding:6px 10px;font-size:11px;box-shadow:0 -2px 0 0 var(--ol),0 2px 0 0 var(--ol),-2px 0 0 0 var(--ol),2px 0 0 0 var(--ol);}
   .srow b{font-family:var(--px);font-size:10px;color:#ffd84a;font-weight:400;}
   #help{left:14px;bottom:10px;font-size:9px;color:#e8e0ff;opacity:.85;text-shadow:1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000;}
+  .card::after,.atkbtn::after{content:'';position:absolute;left:0;right:0;top:0;height:var(--cd,0%);background:rgba(0,0,0,.5);pointer-events:none;}
   .card.sel{box-shadow:0 -3px 0 0 #fff,0 3px 0 0 #fff,-3px 0 0 0 #fff,3px 0 0 0 #fff,inset 0 3px 0 0 rgba(255,255,255,.14),inset 0 -3px 0 0 rgba(0,0,0,.35);}
   #moveZone{position:absolute;left:0;top:25%;bottom:0;width:50%;pointer-events:all;touch-action:none;}
   #joyMove{pointer-events:none;opacity:.45;}
@@ -289,6 +290,14 @@
       if(player.ranged){ atkMode='ranged'; showToast('원거리 모드',700); }
       else showToast('원거리 무기가 없어요',900);
     } else { atkMode='melee'; showToast('근접 모드',700); }
+  }
+  const btnMeleeEl=document.getElementById('btnMelee'), btnRangedEl=document.getElementById('btnRanged');
+  function updateCdUI(){
+    const m=player.melee ? Math.min(1,player.meleeCd/(player.melee.cd*player.cdMul)) : 0;
+    const r=player.ranged ? Math.min(1,player.rangedCd/(player.ranged.cd*player.cdMul)) : 0;
+    const ms=(m*100).toFixed(0)+'%', rs=(r*100).toFixed(0)+'%';
+    cardMeleeEl.style.setProperty('--cd',ms); cardRangedEl.style.setProperty('--cd',rs);
+    btnMeleeEl.style.setProperty('--cd',ms); btnRangedEl.style.setProperty('--cd',rs);
   }
   function applyModeUI(){
     if(isTouch) return;
@@ -726,6 +735,7 @@
     cam.y=Math.max(0,Math.min(WORLD_H-H,player.y-H/2));
 
     applyModeUI();
+    updateCdUI();
     hpfill.style.width=Math.max(0,player.hp/player.maxhp*100)+'%';
     hptextEl.textContent=Math.max(0,Math.ceil(player.hp))+'/'+player.maxhp;
     lvEl.textContent='LV '+player.level;

@@ -135,6 +135,8 @@
   .srow{display:flex;justify-content:space-between;gap:16px;background:#1d1630;padding:6px 10px;font-size:11px;box-shadow:0 -2px 0 0 var(--ol),0 2px 0 0 var(--ol),-2px 0 0 0 var(--ol),2px 0 0 0 var(--ol);}
   .srow b{font-family:var(--px);font-size:10px;color:#ffd84a;font-weight:400;}
   #help{left:14px;bottom:10px;font-size:9px;color:#e8e0ff;opacity:.85;text-shadow:1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000;}
+  .shopitem.picked{background:#3b2f66;box-shadow:0 -3px 0 0 #ffd84a,0 3px 0 0 #ffd84a,-3px 0 0 0 #ffd84a,3px 0 0 0 #ffd84a,inset 0 3px 0 0 #5a4a98,inset 0 -3px 0 0 #120c20;}
+  #shopCart{font-size:11px;color:#ffd84a;text-shadow:1px 1px 0 #000;min-height:15px;}
   .card::after,.atkbtn::after{content:'';position:absolute;left:0;right:0;top:0;height:var(--cd,0%);background:rgba(0,0,0,.5);pointer-events:none;}
   .card.sel{box-shadow:0 -3px 0 0 #fff,0 3px 0 0 #fff,-3px 0 0 0 #fff,3px 0 0 0 #fff,inset 0 3px 0 0 rgba(255,255,255,.14),inset 0 -3px 0 0 rgba(0,0,0,.35);}
   #moveZone{position:absolute;left:0;top:25%;bottom:0;width:50%;pointer-events:all;touch-action:none;}
@@ -179,6 +181,8 @@
         <div id="shopCoins"></div>
         <div id="shopMsg"></div>
         <div id="shopItems"></div>
+        <div id="shopCart"></div>
+        <button id="shopBuy">구매 확정</button>
         <button id="shopClose">계속하기</button>
       </div>
       <div id="overlay">
@@ -1147,7 +1151,34 @@
     ctx.restore();
   }
 
-  let shopOpen=false, shopItems=[];
+  let shopOpen=false, shopItems=[]; const shopCart=new Set();
+  const shopCartEl=document.getElementById('shopCart'), shopBuyEl=document.getElementById('shopBuy');
+  function cartTotal(){ let t=0; shopCart.forEach(i=>{ const it=shopItems[i]; if(it&&!it.sold) t+=abilityCost(it.a); }); return t; }
+  function updateCartUI(){
+    const n=shopCart.size, t=cartTotal();
+    shopCartEl.innerHTML = n ? ('선택 '+n+'개 · 합계 <span class="ico coin"></span> '+t) : '사고 싶은 능력을 눌러 담아요';
+    shopBuyEl.disabled = n===0;
+    shopBuyEl.style.opacity = n ? 1 : 0.45;
+  }
+  function toggleCart(idx){
+    const it=shopItems[idx]; if(!it||it.sold) return;
+    if(shopCart.has(idx)) shopCart.delete(idx); else shopCart.add(idx);
+    shopMsgEl.textContent=''; closeShop._warned=false;
+    renderShop();
+  }
+  function confirmBuy(){
+    if(!shopCart.size) return;
+    const t=cartTotal();
+    if(player.coins<t){ shopMsgEl.textContent='코인이 부족해요 ('+t+' 필요)'; return; }
+    const names=[];
+    shopCart.forEach(i=>{
+      const it=shopItems[i];
+      if(it&&!it.sold){ player.coins-=abilityCost(it.a); player.bought[it.a.id]=(player.bought[it.a.id]||0)+1; it.a.apply(player); it.sold=true; names.push(it.a.name); }
+    });
+    shopCart.clear(); closeShop._warned=false;
+    shopMsgEl.textContent=names.join(', ')+' 구매 완료!';
+    renderShop();
+  }
   const ABILITIES=[
     {id:'reach',name:'긴 팔',desc:'근접 사거리 +10%',base:6,apply:p=>{p.rangeBonus+=0.2;}},
     {id:'hp',name:'강철 심장',desc:'최대 체력 +20',base:6,apply:p=>{p.maxhp+=20;p.hp=Math.min(p.maxhp,p.hp+20);}},
@@ -1196,11 +1227,12 @@
       const cost=abilityCost(it.a);
       const owned=player.bought[it.a.id]||0;
       const div=document.createElement('div');
-      div.className='shopitem'+(it.sold?' sold':(player.coins<cost?' poor':''));
+      div.className='shopitem'+(it.sold?' sold':(player.coins<cost?' poor':''))+(shopCart.has(idx)?' picked':'');
       const costHtml=it.sold ? 'SOLD' : `<span class='ico coin'></span> ${cost}`;
-      div.innerHTML=`<span class='sname'>${it.a.name}${owned?' x'+owned:''}</span><span class='sdesc'>${it.a.desc}</span><span class='scost'>${costHtml}</span>`;
-      div.addEventListener('click',()=>buyItem(idx));
+      div.innerHTML=`<span class='sname'>${it.a.name}${owned?' x'+owned:''}${shopCart.has(idx)?' ✔':''}</span><span class='sdesc'>${it.a.desc}</span><span class='scost'>${costHtml}</span>`;
+      div.addEventListener('click',()=>toggleCart(idx));
       shopItemsEl.appendChild(div);
+      updateCartUI();
     });
   }
   function buyItem(idx){
@@ -1217,7 +1249,7 @@
   }
   function closeShop(){
     if(!shopOpen) return;
-    shopEl.classList.remove('show');
+    shopEl.classList.remove('show'); shopCart.clear(); closeShop._warned=false;
     shopOpen=false;
     const healAmt=Math.min(player.maxhp-player.hp,player.maxhp*0.5);
     player.hp+=healAmt;
@@ -1234,7 +1266,11 @@
     requestAnimationFrame(loop);
   }
 
-  document.getElementById('shopClose').addEventListener('click',()=>closeShop());
+  shopBuyEl.addEventListener('click',()=>confirmBuy());
+  document.getElementById('shopClose').addEventListener('click',()=>{
+    if(shopCart.size && !closeShop._warned){ closeShop._warned=true; shopMsgEl.textContent='담은 능력을 아직 안 샀어요! 한 번 더 누르면 그냥 나가요'; return; }
+    closeShop._warned=false; closeShop();
+  });
   document.getElementById('restartBtn').addEventListener('click',()=>{
     overlayEl.classList.remove('show');
     genWorld();

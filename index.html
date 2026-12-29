@@ -135,6 +135,7 @@
   .srow{display:flex;justify-content:space-between;gap:16px;background:#1d1630;padding:6px 10px;font-size:11px;box-shadow:0 -2px 0 0 var(--ol),0 2px 0 0 var(--ol),-2px 0 0 0 var(--ol),2px 0 0 0 var(--ol);}
   .srow b{font-family:var(--px);font-size:10px;color:#ffd84a;font-weight:400;}
   #help{left:14px;bottom:10px;font-size:9px;color:#e8e0ff;opacity:.85;text-shadow:1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000;}
+  .card.sel{box-shadow:0 -3px 0 0 #fff,0 3px 0 0 #fff,-3px 0 0 0 #fff,3px 0 0 0 #fff,inset 0 3px 0 0 rgba(255,255,255,.14),inset 0 -3px 0 0 rgba(0,0,0,.35);}
   #moveZone{position:absolute;left:0;top:25%;bottom:0;width:50%;pointer-events:all;touch-action:none;}
   #joyMove{pointer-events:none;opacity:.45;}
   #joyMove.on{opacity:1;}
@@ -164,7 +165,7 @@
         <div class="panel" id="score"><span class="ico coin"></span><span class="num">0</span><br><span class="time">TIME 00:00</span></div>
       </div>
       <div id="toast"></div>
-      <div id="help">이동 WASD/방향키 · E 근접공격 · Q 원거리공격 · 마우스로 조준</div>
+      <div id="help">이동 WASD/방향키 · 좌클릭 공격 · E 근접/원거리 전환 · 마우스로 조준</div>
       <div id="touchControls" style="display:none;">
         <div id="moveZone"></div>
         <div class="joystick" id="joyMove"><div class="stick" id="stickMove"></div></div>
@@ -281,7 +282,27 @@
     return whiteCache[k];
   }
 
-  window.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;});
+  let atkMode='melee', mouseDown=false;
+  function toggleMode(){
+    if(!player) return;
+    if(atkMode==='melee'){
+      if(player.ranged){ atkMode='ranged'; showToast('원거리 모드',700); }
+      else showToast('원거리 무기가 없어요',900);
+    } else { atkMode='melee'; showToast('근접 모드',700); }
+  }
+  function applyModeUI(){
+    if(isTouch) return;
+    cardMeleeEl.classList.toggle('sel',atkMode==='melee');
+    cardRangedEl.classList.toggle('sel',atkMode==='ranged');
+  }
+  window.addEventListener('keydown',e=>{
+    const k=e.key.toLowerCase();
+    keys[k]=true;
+    if(k==='e' && !e.repeat) toggleMode();
+  });
+  canvas.addEventListener('mousedown',e=>{ if(!isTouch && e.button===0) mouseDown=true; });
+  window.addEventListener('mouseup',()=>{ mouseDown=false; });
+  window.addEventListener('blur',()=>{ mouseDown=false; keys={}; });
   window.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
   canvas.addEventListener('mousemove',e=>{
     const rect=canvas.getBoundingClientRect();
@@ -337,7 +358,7 @@
       melee:{...MELEE_CARDS[0]}, ranged:null,
       meleeCd:0, rangedCd:0, invuln:0, hitFlash:0, speedTimer:0, shieldTimer:0, level:1, xp:0, xpNeed:6, coins:0, totalCoins:0, dmgBonus:0, cdMul:1, speedBonus:0, magnet:0, killHeal:0, coinMul:1, armor:0, bought:{}, rangeBonus:0
     };
-    score=0;elapsed=0;spawnTimer=1.2;
+    score=0;elapsed=0;spawnTimer=1.2;atkMode='melee';
     updateCardUI();
   }
 
@@ -521,11 +542,11 @@
     player.speedTimer=Math.max(0,player.speedTimer-dt);
     player.shieldTimer=Math.max(0,player.shieldTimer-dt);
 
-    if(keys['e'] && player.melee && player.meleeCd<=0){
+    if((keys['j']||(mouseDown&&atkMode==='melee')) && player.melee && player.meleeCd<=0){
       player.meleeCd=player.melee.cd*player.cdMul;
       doMeleeAttack();
     }
-    if(keys['q'] && player.ranged && player.rangedCd<=0){
+    if((keys['k']||(mouseDown&&atkMode==='ranged')) && player.ranged && player.rangedCd<=0){
       player.rangedCd=player.ranged.cd*player.cdMul;
       doRangedAttack();
     }
@@ -704,6 +725,7 @@
     cam.x=Math.max(0,Math.min(WORLD_W-W,player.x-W/2));
     cam.y=Math.max(0,Math.min(WORLD_H-H,player.y-H/2));
 
+    applyModeUI();
     hpfill.style.width=Math.max(0,player.hp/player.maxhp*100)+'%';
     hptextEl.textContent=Math.max(0,Math.ceil(player.hp))+'/'+player.maxhp;
     lvEl.textContent='LV '+player.level;
@@ -1283,8 +1305,8 @@
       el.addEventListener('pointercancel',()=>{keys[key]=false;});
       el.addEventListener('pointerleave',()=>{keys[key]=false;});
     }
-    bindAtkButton(document.getElementById('btnMelee'),'e');
-    bindAtkButton(document.getElementById('btnRanged'),'q');
+    bindAtkButton(document.getElementById('btnMelee'),'j');
+    bindAtkButton(document.getElementById('btnRanged'),'k');
   }
 
   genWorld();

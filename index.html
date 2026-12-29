@@ -164,7 +164,7 @@
         <div class="panel" id="score"><span class="ico coin"></span><span class="num">0</span><br><span class="time">TIME 00:00</span></div>
       </div>
       <div id="toast"></div>
-      <div id="help">이동 WASD/방향키 · J 근접공격 · K 원거리공격 · 마우스로 조준</div>
+      <div id="help">이동 WASD/방향키 · E 근접공격 · Q 원거리공격 · 마우스로 조준</div>
       <div id="touchControls" style="display:none;">
         <div id="moveZone"></div>
         <div class="joystick" id="joyMove"><div class="stick" id="stickMove"></div></div>
@@ -521,11 +521,11 @@
     player.speedTimer=Math.max(0,player.speedTimer-dt);
     player.shieldTimer=Math.max(0,player.shieldTimer-dt);
 
-    if(keys['j'] && player.melee && player.meleeCd<=0){
+    if(keys['e'] && player.melee && player.meleeCd<=0){
       player.meleeCd=player.melee.cd*player.cdMul;
       doMeleeAttack();
     }
-    if(keys['k'] && player.ranged && player.rangedCd<=0){
+    if(keys['q'] && player.ranged && player.rangedCd<=0){
       player.rangedCd=player.ranged.cd*player.cdMul;
       doRangedAttack();
     }
@@ -1283,8 +1283,8 @@
       el.addEventListener('pointercancel',()=>{keys[key]=false;});
       el.addEventListener('pointerleave',()=>{keys[key]=false;});
     }
-    bindAtkButton(document.getElementById('btnMelee'),'j');
-    bindAtkButton(document.getElementById('btnRanged'),'k');
+    bindAtkButton(document.getElementById('btnMelee'),'e');
+    bindAtkButton(document.getElementById('btnRanged'),'q');
   }
 
   genWorld();
